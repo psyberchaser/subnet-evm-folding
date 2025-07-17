@@ -25,6 +25,7 @@ import (
 	"github.com/ava-labs/avalanchego/ids"
 	"github.com/ava-labs/avalanchego/snow/consensus/snowman"
 	"github.com/ava-labs/avalanchego/snow/engine/snowman/block"
+	"github.com/ava-labs/subnet-evm/plugin/evm/customrawdb"
 )
 
 var (
@@ -76,6 +77,12 @@ func (b *Block) Accept(context.Context) error {
 	if err := vm.blockChain.Accept(b.ethBlock); err != nil {
 		return fmt.Errorf("chain could not accept %s: %w", blkID, err)
 	}
+
+	// After the block is fully recorded and PQ codes are stored, prune bulky data that
+	// we no longer need (RLP body and tx-lookup entries). This dramatically reduces
+	// on-disk size after folding while keeping headers, receipts, state and PQ
+	// summaries intact.
+	customrawdb.PruneBlock(vm.chaindb, b.ethBlock)
 
 	if err := vm.acceptedBlockDB.Put(lastAcceptedKey, blkID[:]); err != nil {
 		return fmt.Errorf("failed to put %s as the last accepted block: %w", blkID, err)

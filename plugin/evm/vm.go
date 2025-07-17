@@ -16,6 +16,8 @@ import (
 	"sync"
 	"time"
 
+	"crypto/sha256"
+
 	"github.com/ava-labs/avalanchego/cache/lru"
 	"github.com/ava-labs/avalanchego/cache/metercacher"
 	"github.com/ava-labs/avalanchego/network/p2p"
@@ -91,6 +93,10 @@ import (
 	"github.com/ava-labs/avalanchego/database"
 	avalancheUtils "github.com/ava-labs/avalanchego/utils"
 	avalancheJSON "github.com/ava-labs/avalanchego/utils/json"
+
+	"github.com/ava-labs/subnet-evm/plugin/evm/customrawdb"
+	"github.com/ava-labs/subnet-evm/plugin/evm/customtypes"
+	"github.com/ava-labs/subnet-evm/pq"
 )
 
 var (
@@ -966,6 +972,37 @@ func (vm *VM) buildBlockWithContext(ctx context.Context, proposerVMBlockCtx *blo
 	if err != nil {
 		return nil, err
 	}
+
+	// -------------------- PQ Folding: Transactions + Block --------------------
+	// Derive a deterministic embedding for each tx and store its 64-byte PQ code
+	// under key "pq.tx.<txHash>" for later similarity queries.
+	// At block level we aggregate tx bytes, derive a single embedding and store
+	// it in the header’s extra data (via custom HeaderExtra).
+
+	var blockData []byte
+	for _, tx := range block.Transactions() {
+		txBytes, _ := tx.MarshalBinary()
+		blockData = append(blockData, txBytes...)
+
+		// --- Tx-level PQ code ---
+		txSeed := sha256.Sum256(txBytes)
+		txEmbedding := pq.GenerateVectorFromSeed(txSeed)
+		txPQ := pq.Encode(txEmbedding)
+
+		if err := customrawdb.PutTxPQCode(vm.chaindb, tx.Hash(), txPQ); err != nil {
+			log.Error("failed to store Tx PQ code", "tx", tx.Hash(), "err", err)
+		}
+	}
+
+	// --- Block-level PQ code stored in header extra ---
+	blkSeed := sha256.Sum256(blockData)
+	blkEmbedding := pq.GenerateVectorFromSeed(blkSeed)
+	blkPQ := pq.Encode(blkEmbedding)
+
+	headerExtra := customtypes.GetHeaderExtra(block.Header())
+	headerExtra.PQCode = blkPQ
+	customtypes.SetHeaderExtra(block.Header(), headerExtra)
+	// -------------------------------------------------------------------------
 
 	// Note: the status of block is set by ChainState
 	blk := vm.newBlock(block)

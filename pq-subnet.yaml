@@ -1,0 +1,3 @@
+name: pqchainPQ
+vm: ~/.avalanchego/plugins/pqfold_evm
+genesis: custom_genesis_isolated.json 

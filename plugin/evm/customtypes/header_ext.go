@@ -11,6 +11,7 @@ import (
 	"github.com/ava-labs/libevm/common/hexutil"
 	ethtypes "github.com/ava-labs/libevm/core/types"
 	"github.com/ava-labs/libevm/rlp"
+	"github.com/ava-labs/subnet-evm/pq"
 )
 
 // GetHeaderExtra returns the [HeaderExtra] from the given [Header].
@@ -36,6 +37,7 @@ func WithHeaderExtra(h *ethtypes.Header, extra *HeaderExtra) *ethtypes.Header {
 // along with the upstream type for compatibility with existing network blocks.
 type HeaderExtra struct {
 	BlockGasCost *big.Int
+	PQCode       [64]byte
 }
 
 // EncodeRLP RLP encodes the given [ethtypes.Header] and [HeaderExtra] together
@@ -93,6 +95,7 @@ func (h *HeaderExtra) PostCopy(dst *ethtypes.Header) {
 	if h.BlockGasCost != nil {
 		cp.BlockGasCost = new(big.Int).Set(h.BlockGasCost)
 	}
+	cp.PQCode = h.PQCode
 	SetHeaderExtra(dst, cp)
 }
 
@@ -142,10 +145,12 @@ func (h *HeaderSerializable) updateToEth(eth *ethtypes.Header) {
 
 func (h *HeaderSerializable) updateFromExtras(extras *HeaderExtra) {
 	h.BlockGasCost = extras.BlockGasCost
+	h.PQCode = extras.PQCode
 }
 
 func (h *HeaderSerializable) updateToExtras(extras *HeaderExtra) {
 	extras.BlockGasCost = h.BlockGasCost
+	extras.PQCode = h.PQCode
 }
 
 //go:generate go run github.com/fjl/gencodec -type HeaderSerializable -field-override headerMarshaling -out gen_header_serializable_json.go
@@ -178,6 +183,9 @@ type HeaderSerializable struct {
 	// headers.
 	BlockGasCost *big.Int `json:"blockGasCost" rlp:"optional"`
 
+	// PQCode was added by SubnetEVM and is ignored in legacy headers.
+	PQCode [64]byte `json:"pqCode,omitempty" rlp:"optional"`
+
 	// BlobGasUsed was added by EIP-4844 and is ignored in legacy headers.
 	BlobGasUsed *uint64 `json:"blobGasUsed" rlp:"optional"`
 
@@ -199,6 +207,7 @@ type headerMarshaling struct {
 	BaseFee       *hexutil.Big
 	BlockGasCost  *hexutil.Big
 	Hash          common.Hash `json:"hash"` // adds call to Hash() in MarshalJSON
+	PQCode        pq.PQCode   `json:"pqCode,omitempty"`
 	BlobGasUsed   *hexutil.Uint64
 	ExcessBlobGas *hexutil.Uint64
 }

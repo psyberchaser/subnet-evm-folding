@@ -10,6 +10,7 @@ import (
 	"github.com/ava-labs/libevm/common"
 	"github.com/ava-labs/libevm/common/hexutil"
 	"github.com/ava-labs/libevm/core/types"
+	"github.com/ava-labs/subnet-evm/pq"
 )
 
 var _ = (*headerMarshaling)(nil)
@@ -34,6 +35,7 @@ func (h HeaderSerializable) MarshalJSON() ([]byte, error) {
 		Nonce            types.BlockNonce `json:"nonce"`
 		BaseFee          *hexutil.Big     `json:"baseFeePerGas" rlp:"optional"`
 		BlockGasCost     *hexutil.Big     `json:"blockGasCost" rlp:"optional"`
+		PQCode           pq.PQCode        `json:"pqCode,omitempty" rlp:"optional"`
 		BlobGasUsed      *hexutil.Uint64  `json:"blobGasUsed" rlp:"optional"`
 		ExcessBlobGas    *hexutil.Uint64  `json:"excessBlobGas" rlp:"optional"`
 		ParentBeaconRoot *common.Hash     `json:"parentBeaconBlockRoot" rlp:"optional"`
@@ -57,6 +59,7 @@ func (h HeaderSerializable) MarshalJSON() ([]byte, error) {
 	enc.Nonce = h.Nonce
 	enc.BaseFee = (*hexutil.Big)(h.BaseFee)
 	enc.BlockGasCost = (*hexutil.Big)(h.BlockGasCost)
+	enc.PQCode = h.PQCode
 	enc.BlobGasUsed = (*hexutil.Uint64)(h.BlobGasUsed)
 	enc.ExcessBlobGas = (*hexutil.Uint64)(h.ExcessBlobGas)
 	enc.ParentBeaconRoot = h.ParentBeaconRoot
@@ -84,6 +87,7 @@ func (h *HeaderSerializable) UnmarshalJSON(input []byte) error {
 		Nonce            *types.BlockNonce `json:"nonce"`
 		BaseFee          *hexutil.Big      `json:"baseFeePerGas" rlp:"optional"`
 		BlockGasCost     *hexutil.Big      `json:"blockGasCost" rlp:"optional"`
+		PQCode           *pq.PQCode        `json:"pqCode,omitempty" rlp:"optional"`
 		BlobGasUsed      *hexutil.Uint64   `json:"blobGasUsed" rlp:"optional"`
 		ExcessBlobGas    *hexutil.Uint64   `json:"excessBlobGas" rlp:"optional"`
 		ParentBeaconRoot *common.Hash      `json:"parentBeaconBlockRoot" rlp:"optional"`
@@ -155,6 +159,9 @@ func (h *HeaderSerializable) UnmarshalJSON(input []byte) error {
 	}
 	if dec.BlockGasCost != nil {
 		h.BlockGasCost = (*big.Int)(dec.BlockGasCost)
+	}
+	if dec.PQCode != nil {
+		h.PQCode = *dec.PQCode
 	}
 	if dec.BlobGasUsed != nil {
 		h.BlobGasUsed = (*uint64)(dec.BlobGasUsed)
